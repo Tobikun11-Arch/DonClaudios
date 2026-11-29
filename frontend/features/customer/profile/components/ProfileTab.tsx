@@ -20,7 +20,7 @@ type FieldDef = {
   required?: boolean;
 };
 
-function AvatarUpload({
+export function AvatarUpload({
   imageUrl,
   fallback,
   onSave
@@ -229,10 +229,6 @@ export function ProfileTab() {
     });
   };
 
-  const displayFullName = [user.firstName, user.lastName]
-    .filter(Boolean)
-    .join(' ');
-
   const profileFields: FieldDef[] = [
     {
       label: 'First Name',
@@ -271,19 +267,6 @@ export function ProfileTab() {
         editing={profileEditing}
         onToggleEdit={() => setProfileEditing(e => !e)}
       >
-        <div className="mb-6 flex items-center gap-5">
-          <AvatarUpload
-            imageUrl={user.profilePhoto}
-            fallback={displayFullName || 'D'}
-            onSave={url => persist({profilePhoto: url}, 'Profile photo updated.')}
-          />
-          <div>
-            <p className="text-base font-semibold text-gray-900 dark:text-gray-100">
-              {displayFullName || '—'}
-            </p>
-            <p className="text-sm text-gray-500 dark:text-gray-400">{user.email}</p>
-          </div>
-        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           {profileFields.map(f => (
             <InlineField

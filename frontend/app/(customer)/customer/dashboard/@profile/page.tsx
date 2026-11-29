@@ -6,6 +6,7 @@ import {LogOut} from 'lucide-react';
 import {getFriendlyErrorMessage} from '@/lib/api/getFriendlyErrorMessage';
 import {useLogout} from '@/lib/hooks/auth/useLogout';
 import {SecurityCard} from '@/features/customer/profile/components/SecurityCard';
+import {ProfileTab} from '@/features/customer/profile/components/ProfileTab';
 import {ProfileHeader, UsualOrderCard, AddressList, OccasionsCard, PreferencesForm, PromosCard, AccountSection, AppearanceCard, useCustomerProfileData} from '@/features/customer/profile';
 
 export default function ProfileSlot() {
@@ -60,7 +61,12 @@ export default function ProfileSlot() {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="space-y-6">
-        <ProfileHeader user={user} orders={orders} />
+        <ProfileHeader
+          user={user}
+          orders={orders}
+          onPhotoSave={url => save({profilePhoto: url}, 'Profile photo updated.')}
+        />
+        <ProfileTab />
         <AddressList addresses={addresses} onSave={saveAddresses} />
         <SecurityCard user={user} />
         <AccountSection user={user} />
