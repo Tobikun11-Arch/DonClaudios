@@ -5,6 +5,7 @@ import {useBrand} from '@/lib/hooks/useBrand';
 import type {MeUser} from '@/lib/api/authApi';
 import type {OrderHistoryEntry} from '@/lib/api/orderApi';
 import {formatPeso} from '@/lib/utils/formatNumber';
+import {AvatarUpload} from './ProfileTab';
 
 function memberSinceLabel(iso?: string): string | null {
   if (!iso) return null;
@@ -26,10 +27,12 @@ function lastOrderLabel(orders: OrderHistoryEntry[]): string | null {
 
 export function ProfileHeader({
   user,
-  orders
+  orders,
+  onPhotoSave
 }: {
   user: MeUser | undefined;
   orders: OrderHistoryEntry[];
+  onPhotoSave: (url: string) => void;
 }) {
   const brand = useBrand();
   const firstName = user?.firstName ?? 'ka-suki';
@@ -45,14 +48,11 @@ export function ProfileHeader({
   return (
     <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 dark:border-gray-700 dark:bg-gray-900">
       <div className="flex items-center gap-4">
-        {user?.profilePhoto ? (
-          <Image
-            src={user.profilePhoto}
-            alt="Profile photo"
-            width={64}
-            height={64}
-            className="h-16 w-16 rounded-full object-cover"
-            unoptimized
+        {user ? (
+          <AvatarUpload
+            imageUrl={user.profilePhoto}
+            fallback={user.firstName || 'D'}
+            onSave={onPhotoSave}
           />
         ) : (
           <Image
