@@ -170,5 +170,17 @@ export const productRepository = {
       {_id: productId, stock: {$gte: qty}},
       {$inc: {stock: -qty}},
       {new: true, session}
+    ).exec(),
+
+  /**
+   * Adds `delta` (negative to take) to stock in one database step, so two
+   * writers at once can't overwrite each other. Taking never goes below 0:
+   * returns null when there isn't enough. Returns the updated product.
+   */
+  changeStock: (productId: string, delta: number) =>
+    ProductModel.findOneAndUpdate(
+      delta < 0 ? {_id: productId, stock: {$gte: -delta}} : {_id: productId},
+      {$inc: {stock: delta}},
+      {new: true}
     ).exec()
 };

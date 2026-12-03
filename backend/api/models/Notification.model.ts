@@ -75,6 +75,9 @@ NotificationSchema.index({target: 1, customerId: 1, read: 1});
 NotificationSchema.index({target: 1, adminId: 1, read: 1});
 NotificationSchema.index({target: 1, cashierId: 1, read: 1});
 NotificationSchema.index({createdAt: -1});
+// MongoDB deletes notifications 90 days old by itself, so the collection
+// can't grow forever (every order adds one per staff member).
+NotificationSchema.index({createdAt: 1}, {expireAfterSeconds: 90 * 24 * 60 * 60});
 // Change-check poll (GET /changes): latest change per recipient.
 NotificationSchema.index({target: 1, customerId: 1, updatedAt: -1});
 NotificationSchema.index({target: 1, adminId: 1, updatedAt: -1});

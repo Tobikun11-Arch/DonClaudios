@@ -540,6 +540,7 @@ export function MfaControl({user, onDone}: {user: MeUser; onDone: () => void}) {
 export function SecurityCard({user}: {user: MeUser | undefined}) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
+  const [changingPhone, setChangingPhone] = useState(false);
   if (!user) return null;
   const refresh = () => queryClient.invalidateQueries({queryKey: meQueryKey});
 
@@ -570,10 +571,21 @@ export function SecurityCard({user}: {user: MeUser | undefined}) {
           <Pill ok={phoneOk}>{phoneOk ? 'Verified' : user.needsPhoneVerification ? 'Needed to order' : 'Not verified'}</Pill>
         }
       >
-        {phoneOk ? (
-          <p className="text-sm text-gray-700 dark:text-gray-300">{user.phoneNumber}</p>
+        {phoneOk && !changingPhone ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-gray-700 dark:text-gray-300">{user.phoneNumber}</p>
+            <button type="button" className={outlineButton} onClick={() => setChangingPhone(true)}>
+              Change
+            </button>
+          </div>
         ) : (
-          <PhoneVerify user={user} onDone={refresh} />
+          <PhoneVerify
+            user={user}
+            onDone={async () => {
+              setChangingPhone(false);
+              await refresh();
+            }}
+          />
         )}
       </Row>
 

@@ -9,6 +9,7 @@ import {SupportMessageModel} from '../models/SupportMessage.model';
 import {ReviewModel} from '../models/Review.model';
 import {NotificationModel} from '../models/Notification.model';
 import {runOverdueCheck} from './order.controller';
+import {inBackground} from '../utils/background';
 
 /**
  * Change-check poll.
@@ -49,9 +50,8 @@ function maybeRunOverdueCheck() {
   const now = Date.now();
   if (now - lastOverdueCheckAt < OVERDUE_CHECK_INTERVAL_MS) return;
   lastOverdueCheckAt = now;
-  runOverdueCheck().catch(error =>
-    console.error('Failed to run overdue check', error)
-  );
+  // Keep the function alive until the sweep ends (payment deadlines live here).
+  inBackground('overdue check', runOverdueCheck);
 }
 
 async function staffScopes(type: 'admin' | 'cashier', userId: string) {

@@ -123,8 +123,13 @@ export const rewardService = {
       );
     }
 
-    product.stock -= safeQty;
-    await product.save();
+    // Take the stock in one step: two people redeeming the last unit at once
+    // can't both get it. The one who misses out gets their points back.
+    const taken = await productRepository.changeStock(String(product._id), -safeQty);
+    if (!taken) {
+      await customerRepository.addPoints(customerId, pointsRequired);
+      throw new ApiError(400, 'OUT_OF_STOCK', 'This reward just ran out of stock');
+    }
 
     const redemption = await rewardRedemptionRepository.create({
       customerId: customer._id as any,

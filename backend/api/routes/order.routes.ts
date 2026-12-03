@@ -36,7 +36,8 @@ const router = Router();
  *                          no rewards. Stock reserved at placement.
  *  - /orders/all         -> staff queue of ONLINE orders only (excludes in-store).
  *  - /orders/counter     -> in-store (walk-in) orders, created as completed.
- *  - /orders/customer/track/:id -> tracking; guest needs ?phoneNumber=.
+ *  - /orders/customer/track/:id -> tracking; guest id-only view hides personal
+ *    details, full view needs the link token or the order phone (utils/orderAccess).
  * In-store orders are deliberately excluded from /orders/all so the live queue
  * is not buried under completed counter sales. Use /orders/counter for those.
  */

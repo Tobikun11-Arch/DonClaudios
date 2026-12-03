@@ -36,6 +36,7 @@ import {PreOrderNextSteps} from '@/features/preorders/components/PreOrderNextSte
 import {effectiveDownPaymentPercent, useDownPaymentQuery} from '@/lib/hooks/useDownPayment';
 import {RefundBreakdown} from '@/features/owner/orders/components/OrderCancellation';
 import {formatPeso} from '@/lib/utils/formatNumber';
+import {saveGuestOrderProof} from '@/lib/orders/guestOrderProof';
 import {
   formatMinutes,
   OVERDUE_GRACE_MINUTES,
@@ -260,6 +261,7 @@ function deliveryAddress(order: OrderHistoryEntry) {
   // Lalamove pre-orders are collected at the store by the customer's rider.
   if (order.isPreOrder) return STORE_ADDRESS;
   if (order.orderType === 'delivery') {
+    if (order.limited) return 'Hidden: verify your phone number above';
     return order.guestInfo?.address?.length
       ? order.guestInfo.address
       : order.customerName
@@ -282,6 +284,19 @@ export default function OrderTracking({
   showTrackingNumber?: boolean;
 }) {
   const {percent: liveDownPaymentPercent} = useDownPaymentQuery();
+  // Tracking links carry the order's secret as ?t=: keep it before the first
+  // fetch so this browser can see the full order, then drop it from the URL.
+  useState(() => {
+    if (typeof window === 'undefined' || variant !== 'guest') return null;
+    const url = new URL(window.location.href);
+    const token = url.searchParams.get('t');
+    if (token) {
+      saveGuestOrderProof(orderId, {token});
+      url.searchParams.delete('t');
+      window.history.replaceState(window.history.state, '', url.toString());
+    }
+    return null;
+  });
   const [mounted, setMounted] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setMounted(true), []);
@@ -382,12 +397,18 @@ export default function OrderTracking({
             )}
             <OrderStatusNotices order={order} />
             <OrderSummaryCard order={order} />
-            {hasDeliveryDestination(order) ? (
+            {hasDeliveryDestination(order) && !order.limited ? (
               <div className="rounded-2xl bg-white shadow p-4 dark:bg-gray-900">
                 <DeliveryDestination order={order} className="border-0 p-0" />
               </div>
             ) : null}
-            {!embedded ? (
+            {order.limited ? (
+              <VerifyGuestOrderCard
+                orderId={order._id}
+                onVerified={() => query.refetch()}
+              />
+            ) : null}
+            {!embedded && !order.limited ? (
               <CustomerOrderFollowUp
                 order={order}
                 variant="card"
@@ -397,7 +418,7 @@ export default function OrderTracking({
             ) : null}
             <OrderPaymentCard order={order} phone={resolvedPhone} />
             <PaymentsDetailsCard order={order} />
-            {canCustomerCancel(order) && (
+            {!order.limited && canCustomerCancel(order) && (
               <CancelOrderButton
                 orderId={orderId}
                 phone={resolvedPhone}
@@ -486,6 +507,63 @@ function CustomerEtaPanel({order}: {order: OrderHistoryEntry}) {
 }
 
 /** Guests have no account: give them the number to track this order later. */
+/**
+ * Order opened by tracking number only (e.g. an older email link): details
+ * stay hidden until the guest types the phone number used at checkout.
+ */
+function VerifyGuestOrderCard({
+  orderId,
+  onVerified
+}: {
+  orderId: string;
+  onVerified: () => Promise<{data?: {order?: OrderHistoryEntry}}>;
+}) {
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!phone.trim()) return;
+    setBusy(true);
+    saveGuestOrderProof(orderId, {phone: phone.trim()});
+    const result = await onVerified();
+    setBusy(false);
+    if (result.data?.order?.limited) {
+      toast.error('That phone number doesn’t match this order.');
+    } else {
+      toast.success('Order verified.');
+    }
+  };
+  return (
+    <form
+      onSubmit={submit}
+      className="rounded-2xl border border-[#3c5e45]/20 bg-white p-4 shadow dark:bg-gray-900"
+    >
+      <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Is this your order?</p>
+      <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        Enter the phone number you used at checkout to see your details, pay, message us or cancel.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <label htmlFor={`verify-phone-${orderId}`} className="sr-only">
+          Phone number
+        </label>
+        <input
+          id={`verify-phone-${orderId}`}
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          value={phone}
+          onChange={event => setPhone(event.target.value)}
+          placeholder="09XX XXX XXXX"
+          className="min-w-0 flex-1 rounded-full border border-gray-300 px-4 py-2 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+        />
+        <Button type="submit" disabled={busy || !phone.trim()} className="rounded-full">
+          {busy ? 'Checking…' : 'Verify'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function TrackingNumberBar({orderId}: {orderId: string}) {
   const copy = () => {
     navigator.clipboard

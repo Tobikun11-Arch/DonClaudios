@@ -10,6 +10,7 @@ import {isPreOrderClosed} from '../config/preOrder';
 import {newsletterEmailTemplate} from '../templates/newsletterEmail';
 import {emailService} from './email.service';
 import {ApiError} from '../utils/error';
+import {inBackground} from '../utils/background';
 
 /*
  * Newsletter: emails opted-in, verified customers when a product, promo or
@@ -105,18 +106,6 @@ async function sendToSubscribers(a: Announcement) {
     sender.close();
   }
   console.log(`Newsletter "${a.title}": sent ${sent}, failed ${failed}`);
-}
-
-/** Run in the background; a failed newsletter never fails the owner's save. */
-function inBackground(label: string, work: () => Promise<void>) {
-  const task = work().catch(error => console.error(`Newsletter (${label}) failed`, error));
-  // On Vercel the function can freeze once the response is sent; waitUntil
-  // keeps it alive until the sends finish (what @vercel/functions does, no
-  // extra dependency). Locally there is no context and the promise just runs.
-  const vercel = (globalThis as Record<symbol, unknown>)[Symbol.for('@vercel/request-context')] as
-    | {get?: () => {waitUntil?: (p: Promise<unknown>) => void} | undefined}
-    | undefined;
-  vercel?.get?.()?.waitUntil?.(task);
 }
 
 const peso = (n: number) => `₱${n.toLocaleString('en-PH', {maximumFractionDigits: 2})}`;

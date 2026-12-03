@@ -140,9 +140,20 @@ export const accountSecurityService = {
       }
       if (byEmail) {
         // Google proved this person owns the mailbox, so the accounts are linked.
+        // Sign-up never proved the email, so whoever set the old password may
+        // not be this person: drop it and sign out every other session. The
+        // owner can set a new password from the Security card.
         await CustomerModel.updateOne(
           {_id: byEmail._id},
-          {$set: {googleId: google.sub, googleEmail: google.email, isVerified: true}}
+          {
+            $set: {
+              googleId: google.sub,
+              googleEmail: google.email,
+              isVerified: true,
+              passwordHash: null,
+              passwordChangedAt: new Date()
+            }
+          }
         ).exec();
         customer = await CustomerModel.findById(byEmail._id).exec();
         if (customer) notify(customer, 'google_linked');
@@ -207,7 +218,9 @@ export const accountSecurityService = {
     const normalized = toInternationalPhone(phoneNumber);
     if (!normalized) throw new ApiError(400, 'INVALID_PHONE', 'Invalid Philippine mobile number format');
     await this.assertPhoneFree(customerId, normalized);
-    return guestOtpService.sendOtp(normalized);
+    // Always a fresh code: a guest checkout's "verified" mark on this number
+    // is not proof that this account holder owns it.
+    return guestOtpService.sendOtp(normalized, {force: true});
   },
 
   async verifyPhone(customerId: string, phoneNumber: string, code?: string, viaEmail = false) {
@@ -226,11 +239,10 @@ export const accountSecurityService = {
       ).exec();
       return {phoneNumber: normalized};
     }
-    if (code) {
-      await guestOtpService.verifyOtp(normalized, code);
-    } else if (!(await guestOtpService.isPhoneVerified(normalized))) {
+    if (!code) {
       throw new ApiError(400, 'INVALID_CODE', 'Enter the code we sent to your phone.');
     }
+    await guestOtpService.verifyOtp(normalized, code);
     await CustomerModel.updateOne(
       {_id: customerId},
       {$set: {phoneNumber: normalized, phoneVerified: true}}

@@ -2,32 +2,51 @@ import rateLimit from 'express-rate-limit';
 import {getClientIp} from '../utils/clientIp';
 import {CUSTOMER_ORDER_GUARD} from '../config/customerOrderGuard';
 
+// Every limiter counts per customer IP (getClientIp): behind the /api proxy,
+// req.ip may be the proxy itself, which would share one counter for everyone.
+
+// JSON like every other API error, so the app shows this text instead of
+// "Network error" (the library's default reply is plain text).
+const tooManyRequests = (message: string) => ({
+  success: false,
+  code: 'TOO_MANY_REQUESTS',
+  message
+});
+
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, 
   max: 15,                  
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  keyGenerator: req => getClientIp(req),
+  message: tooManyRequests('Too many sign-in attempts. Please wait 15 minutes and try again.')
 });
 
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 5,
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  keyGenerator: req => getClientIp(req),
+  message: tooManyRequests('Too many attempts. Please wait 15 minutes and try again.')
 });
 
 export const sessionLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 60,
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  keyGenerator: req => getClientIp(req),
+  message: tooManyRequests('Too many requests. Please wait a few minutes and try again.')
 });
 
 export const guestOtpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  keyGenerator: req => getClientIp(req),
+  message: tooManyRequests('Too many code requests. Please wait 15 minutes and try again.')
 });
 
 // Keyed by IP like the other limiters, so the ceiling is generous enough for
@@ -37,7 +56,9 @@ export const reviewLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 20,
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  keyGenerator: req => getClientIp(req),
+  message: tooManyRequests('Too many reviews in a short time. Please wait a few minutes.')
 });
 
 // Guests sending follow-up messages on their order page (no login). Enough for
@@ -46,7 +67,9 @@ export const guestMessageLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 20,
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  keyGenerator: req => getClientIp(req),
+  message: tooManyRequests('You are sending messages too quickly. Please wait a few minutes.')
 });
 
 // Burst limit on guest checkout itself (POST /orders/guest). Counts failed

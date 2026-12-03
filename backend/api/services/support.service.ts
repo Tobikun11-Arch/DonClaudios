@@ -1,3 +1,4 @@
+import type mongoose from 'mongoose';
 import {ApiError} from '../utils/error';
 import type {SupportConversationDocument} from '../models/SupportConversation.model';
 import {supportConversationRepository} from '../repositories/supportConversation.repository';
@@ -361,12 +362,14 @@ export const supportService = {
   },
 
   async listForOwner() {
+    // Newest 200 conversations: an active one always moves to the top.
     const conversations =
-      await supportConversationRepository.listAll();
-    const summaries =
-      await supportMessageRepository.listConversationSummaries();
-    const unreadRows =
-      await supportMessageRepository.unreadCountsByConversation();
+      await supportConversationRepository.listRecent(200);
+    const ids = conversations.map(c => c._id as mongoose.Types.ObjectId);
+    const [summaries, unreadRows] = await Promise.all([
+      supportMessageRepository.listConversationSummaries(ids),
+      supportMessageRepository.unreadCountsByConversation(ids)
+    ]);
 
     const summaryByConv = new Map(
       summaries.map(s => [String(s._id), s])

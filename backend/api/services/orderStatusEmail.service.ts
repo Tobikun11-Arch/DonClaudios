@@ -89,7 +89,7 @@ export async function sendOrderStatusEmail(orderId: string, status: OrderStatus)
     const siteUrl = (env.FRONTEND_URL || 'https://www.donclaudios.com').replace(/\/+$/, '');
     const trackUrl = order.customerId
       ? `${siteUrl}/customer/dashboard/order-confirmation/${orderId}`
-      : `${siteUrl}/order-confirmation/${orderId}`;
+      : `${siteUrl}/order-confirmation/${orderId}${order.trackingToken ? `?t=${order.trackingToken}` : ''}`;
     const items = await orderItemRepository.listByOrderId(orderId).catch(() => []);
     const settings = await settingsRepository.findOne().catch(() => null);
     const contact = (settings as any)?.contact ?? {};

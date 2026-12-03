@@ -27,8 +27,9 @@ export function isMobileClient(req: Request): boolean {
 export function getCookieOptions(): CookieOptions {
   const isProduction =
     env.NODE_ENV === 'production' || process.env.VERCEL === '1';
-  const rawSameSite =
-    process.env.COOKIE_SAMESITE ?? (isProduction ? 'none' : 'lax');
+  // Lax by default: the browser reaches the API through the same-origin /api
+  // proxy, so cookies are first-party and never need to go cross-site.
+  const rawSameSite = process.env.COOKIE_SAMESITE ?? 'lax';
   // Never use 'strict': it drops cookies on top-level navigations (e.g. email
   // verification / reset-password links) and breaks auth flows. Coerce to lax.
   const sameSite = rawSameSite === 'strict' ? 'lax' : rawSameSite;
@@ -247,7 +248,7 @@ export const authController = {
       const allowedCustomerFields: (keyof CustomerDocument)[] = [
         'firstName',
         'lastName',
-        'phoneNumber',
+        // No phoneNumber: it changes only through /auth/phone/* with a code.
         'address',
         'profilePhoto',
         'addresses',

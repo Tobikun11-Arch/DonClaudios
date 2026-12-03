@@ -75,7 +75,7 @@ export const customerRepository = {
   setVerificationCode: (identifier: string, code: string, expiry: Date) =>
     CustomerModel.updateOne(
       matchByIdentifier(identifier),
-      {verificationCode: code, verificationExpiry: expiry}
+      {verificationCode: code, verificationExpiry: expiry, verificationAttempts: 0}
     ).exec(),
 
   clearVerificationCode: (identifier: string) =>

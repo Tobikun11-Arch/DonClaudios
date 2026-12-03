@@ -29,11 +29,13 @@ function normalizeOrThrow(phoneNumber: string) {
 }
 
 export const guestOtpService = {
-  async sendOtp(phoneNumber: string) {
+  /** `force`: always send a code, even if someone verified this number recently. */
+  async sendOtp(phoneNumber: string, {force = false}: {force?: boolean} = {}) {
     const normalized = normalizeOrThrow(phoneNumber);
     const existing = await guestVerificationRepository.findByPhone(normalized);
 
     if (
+      !force &&
       existing &&
       existing.verified &&
       existing.verifiedExpiry &&
