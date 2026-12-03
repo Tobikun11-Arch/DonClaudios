@@ -110,11 +110,12 @@ export const stockMovementService = {
     }
     assertNotBundle(product);
 
-    const previousStock = product.stock;
-    const newStock = previousStock + data.quantity;
-
-    product.stock = newStock;
-    await product.save();
+    const updated = await productRepository.changeStock(productId, data.quantity);
+    if (!updated) {
+      throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+    }
+    const newStock = updated.stock;
+    const previousStock = newStock - data.quantity;
 
     await stockMovementRepository.create({
       productId: product._id,
@@ -126,7 +127,7 @@ export const stockMovementService = {
       performedBy: adminId as any
     });
 
-    return product;
+    return updated;
   },
 
   async adjustStock(
@@ -140,19 +141,16 @@ export const stockMovementService = {
     }
     assertNotBundle(product);
 
-    const previousStock = product.stock;
-    const newStock = previousStock + data.quantity;
-
-    if (newStock < 0) {
+    const updated = await productRepository.changeStock(productId, data.quantity);
+    if (!updated) {
       throw new ApiError(
         400,
         'INSUFFICIENT_STOCK',
-        `Cannot adjust by ${data.quantity}. Current stock is ${previousStock}`
+        `Cannot adjust by ${data.quantity}. Current stock is ${product.stock}`
       );
     }
-
-    product.stock = newStock;
-    await product.save();
+    const newStock = updated.stock;
+    const previousStock = newStock - data.quantity;
 
     await stockMovementRepository.create({
       productId: product._id,
@@ -170,7 +168,7 @@ export const stockMovementService = {
       ]);
     }
 
-    return product;
+    return updated;
   },
 
   async listMovements(productId?: string) {
@@ -199,18 +197,17 @@ export const stockMovementService = {
       if (!product) {
         throw new ApiError(404, 'PRODUCT_NOT_FOUND', `Product ${line.productId} not found`);
       }
-      if (product.stock < line.quantity) {
+      const updated = await productRepository.changeStock(line.productId, -line.quantity);
+      if (!updated) {
         throw new ApiError(
           400,
           'INSUFFICIENT_STOCK',
           `Insufficient stock for "${product.name}". Available: ${product.stock}, needed: ${line.quantity}`
         );
       }
-      const previousStock = product.stock;
-      product.stock = previousStock - line.quantity;
-      await product.save();
-      movements.push({productId: line.productId, quantity: -line.quantity, previousStock, newStock: product.stock});
-      affectedProducts.push({productId: line.productId, name: product.name, stock: product.stock});
+      const newStock = updated.stock;
+      movements.push({productId: line.productId, quantity: -line.quantity, previousStock: newStock + line.quantity, newStock});
+      affectedProducts.push({productId: line.productId, name: product.name, stock: newStock});
     }
 
     for (const item of items.filter(i => !isBundleLine(i))) {
@@ -225,7 +222,9 @@ export const stockMovementService = {
         );
       }
 
-      if (product.stock < item.quantity) {
+      // Take the stock first, in one database step (see changeStock).
+      const updated = await productRepository.changeStock(String(product._id), -item.quantity);
+      if (!updated) {
         throw new ApiError(
           400,
           'INSUFFICIENT_STOCK',
@@ -257,11 +256,13 @@ export const stockMovementService = {
         }
       }
 
-      const previousStock = product.stock;
-      const newStock = previousStock - item.quantity;
+      const newStock = updated.stock;
+      const previousStock = newStock + item.quantity;
 
-      product.stock = newStock;
-      await product.save();
+      // Saves only the batch counts changed above; stock was never touched here.
+      if (product.isModified()) {
+        await product.save();
+      }
       if (itemDirty) {
         await item.save();
       }
@@ -300,10 +301,9 @@ export const stockMovementService = {
     for (const line of toStockLines(items.filter(isBundleLine))) {
       const product = await productRepository.findById(line.productId);
       if (!product) continue;
-      const previousStock = product.stock;
-      product.stock = previousStock + line.quantity;
-      await product.save();
-      movements.push({productId: line.productId, quantity: line.quantity, previousStock, newStock: product.stock});
+      const updated = await productRepository.changeStock(line.productId, line.quantity);
+      if (!updated) continue;
+      movements.push({productId: line.productId, quantity: line.quantity, previousStock: updated.stock - line.quantity, newStock: updated.stock});
     }
 
     for (const item of items.filter(i => !isBundleLine(i))) {
@@ -337,11 +337,14 @@ export const stockMovementService = {
         }
       }
 
-      const previousStock = product.stock;
-      const newStock = previousStock + item.quantity;
-
-      product.stock = newStock;
-      await product.save();
+      // Batch counts (changed above) save on their own; stock goes in one step.
+      if (product.isModified()) {
+        await product.save();
+      }
+      const updated = await productRepository.changeStock(String(product._id), item.quantity);
+      if (!updated) continue;
+      const newStock = updated.stock;
+      const previousStock = newStock - item.quantity;
 
       movements.push({
         productId: String(product._id),

@@ -27,8 +27,9 @@ export const supportConversationRepository = {
       .sort({createdAt: -1})
       .exec(),
 
-  listAll: () =>
-    SupportConversationModel.find({}).sort({lastMessageAt: -1}).exec(),
+  /** Owner inbox: the most recently active conversations. */
+  listRecent: (limit: number) =>
+    SupportConversationModel.find({}).sort({lastMessageAt: -1}).limit(limit).exec(),
 
   listByIds: (ids: string[]) =>
     SupportConversationModel.find({_id: {$in: ids}}).exec(),

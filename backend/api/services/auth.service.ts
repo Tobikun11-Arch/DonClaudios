@@ -5,6 +5,7 @@ import {customerRepository} from '../repositories/customer.repository';
 import {cashierRepository} from '../repositories/cashier.repository';
 import {adminRepository} from '../repositories/admin.repository';
 import {ApiError} from '../utils/error';
+import type {Model} from 'mongoose';
 import {ACCOUNT_DISABLED_MESSAGE} from '../middleware/auth';
 import {emailService} from './email.service';
 import {smsService} from './sms.service';
@@ -17,6 +18,39 @@ import {
   getVerificationExpiry
 } from '../utils/verification';
 import {sanitizeAcquisition} from '../config/acquisition';
+
+const MAX_CODE_ATTEMPTS = 5;
+
+/**
+ * Checks a 6-digit code on a customer, cashier or owner document. Each wrong
+ * try is counted on the account (not per IP, which serverless can't hold),
+ * and the code is wiped after 5, so it can't be guessed.
+ */
+async function assertCodeValid(user: any, code: string, message: string) {
+  const current: string | null | undefined = user.verificationCode;
+  const notExpired = !!user.verificationExpiry && user.verificationExpiry > new Date();
+  if (current && notExpired && current === code) return;
+  if (current) {
+    const UserModel = user.constructor as Model<any>;
+    const updated = await UserModel.findOneAndUpdate(
+      {_id: user._id, verificationCode: current},
+      {$inc: {verificationAttempts: 1}},
+      {new: true, projection: {verificationAttempts: 1}}
+    ).exec();
+    if (updated && (updated.verificationAttempts ?? 0) >= MAX_CODE_ATTEMPTS) {
+      await UserModel.updateOne(
+        {_id: user._id, verificationCode: current},
+        {$set: {verificationCode: null, verificationExpiry: null, verificationAttempts: 0}}
+      ).exec();
+      throw new ApiError(
+        400,
+        'TOO_MANY_ATTEMPTS',
+        'Too many incorrect attempts. Please request a new code.'
+      );
+    }
+  }
+  throw new ApiError(400, 'EXPIRED_CODE', message);
+}
 
 export const authService = {
   async register(data: {
@@ -118,6 +152,7 @@ export const authService = {
           address: data.address,
           verificationCode,
           verificationExpiry,
+          verificationAttempts: 0,
           isVerified: false,
           phoneVerified: false,
           ...newsletter,
@@ -251,16 +286,7 @@ export const authService = {
       throw new ApiError(400, 'INVALID_CODE', 'Invalid verification code');
     }
 
-    const codeMatches = customer.verificationCode === code;
-    const notExpired = customer.verificationExpiry > new Date();
-
-    if (!codeMatches || !notExpired) {
-      throw new ApiError(
-        400,
-        'EXPIRED_CODE',
-        'Verification code expired or invalid'
-      );
-    }
+    await assertCodeValid(customer, code, 'Verification code expired or invalid');
 
     await customerRepository.markVerified(phoneNumber);
   },
@@ -275,16 +301,7 @@ export const authService = {
       throw new ApiError(400, 'INVALID_CODE', 'Invalid verification code');
     }
 
-    const codeMatches = customer.verificationCode === code;
-    const notExpired = customer.verificationExpiry > new Date();
-
-    if (!codeMatches || !notExpired) {
-      throw new ApiError(
-        400,
-        'EXPIRED_CODE',
-        'Verification code expired or invalid'
-      );
-    }
+    await assertCodeValid(customer, code, 'Verification code expired or invalid');
 
     await customerRepository.update(String(customer._id), {
       isVerified: true,
@@ -390,12 +407,14 @@ export const authService = {
     } else if (user === cashier) {
       await cashierRepository.updateProfile(user.id, {
         verificationCode: resetCode,
-        verificationExpiry: resetExpiry
+        verificationExpiry: resetExpiry,
+        verificationAttempts: 0
       } as any);
     } else {
       await adminRepository.updateProfile(user.id, {
         verificationCode: resetCode,
-        verificationExpiry: resetExpiry
+        verificationExpiry: resetExpiry,
+        verificationAttempts: 0
       } as any);
     }
 
@@ -423,12 +442,7 @@ export const authService = {
       throw new ApiError(400, 'INVALID_CODE', 'Invalid or expired reset code');
     }
 
-    const codeMatches = user.verificationCode === code;
-    const notExpired = user.verificationExpiry > new Date();
-
-    if (!codeMatches || !notExpired) {
-      throw new ApiError(400, 'EXPIRED_CODE', 'Reset code expired or invalid');
-    }
+    await assertCodeValid(user, code, 'Reset code expired or invalid');
 
     return true;
   },
@@ -450,12 +464,7 @@ export const authService = {
       throw new ApiError(400, 'INVALID_CODE', 'Invalid or expired reset code');
     }
 
-    const codeMatches = user.verificationCode === code;
-    const notExpired = user.verificationExpiry > new Date();
-
-    if (!codeMatches || !notExpired) {
-      throw new ApiError(400, 'EXPIRED_CODE', 'Reset code expired or invalid');
-    }
+    await assertCodeValid(user, code, 'Reset code expired or invalid');
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
 

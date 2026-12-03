@@ -11,6 +11,8 @@ export interface BaseUserDocument extends mongoose.Document {
   phoneVerified: boolean;
   verificationCode?: string | null;
   verificationExpiry?: Date | null;
+  /** Wrong tries on the current code; the code is wiped at 5 (see auth.service). */
+  verificationAttempts?: number;
   /** Refresh tokens issued before this moment are rejected (signs out other devices). */
   passwordChangedAt?: Date | null;
 }
@@ -34,6 +36,7 @@ export function createBaseUserSchema<T extends BaseUserDocument>() {
       phoneVerified: {type: Boolean, default: false},
       verificationCode: {type: String, default: null},
       verificationExpiry: {type: Date, default: null},
+      verificationAttempts: {type: Number, default: 0},
       passwordChangedAt: {type: Date, default: null}
     },
     {timestamps: true}

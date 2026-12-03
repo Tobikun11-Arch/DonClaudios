@@ -1,3 +1,12 @@
+/** Text people typed (names, replies) must not become HTML in the email. */
+function esc(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 type ReceiptItem = {
   name: string;
   quantity: number;
@@ -54,7 +63,7 @@ export function receiptEmailTemplate({
     .map(
       item => `
         <tr>
-          <td style="padding:8px 0; border-top:1px solid #f3f4f6;">${item.name}</td>
+          <td style="padding:8px 0; border-top:1px solid #f3f4f6;">${esc(item.name)}</td>
           <td style="padding:8px 0; border-top:1px solid #f3f4f6;" align="center">${item.quantity}</td>
           <td style="padding:8px 0; border-top:1px solid #f3f4f6;" align="right">${money(
             item.price
@@ -110,7 +119,7 @@ export function receiptEmailTemplate({
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${subject}</title>
+    <title>${esc(subject)}</title>
   </head>
   <body style="margin:0; padding:0; background-color:#f4f4f5; font-family:Arial, Helvetica, sans-serif;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f5; padding:24px 0;">
@@ -120,7 +129,7 @@ export function receiptEmailTemplate({
             <td style="background-color:#1f2937; padding:24px 32px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td><span style="color:#ffffff; font-size:20px; font-weight:bold;">${businessName}</span></td>
+                  <td><span style="color:#ffffff; font-size:20px; font-weight:bold;">${esc(businessName)}</span></td>
                   <td align="right"><span style="color:#9ca3af; font-size:12px;">Order Summary</span></td>
                 </tr>
               </table>
@@ -128,7 +137,7 @@ export function receiptEmailTemplate({
           </tr>
           <tr>
             <td style="padding:32px 32px 8px 32px;">
-              <p style="margin:0 0 4px 0; font-size:16px; color:#111827;">Hi <strong>${safeCustomer}</strong>,</p>
+              <p style="margin:0 0 4px 0; font-size:16px; color:#111827;">Hi <strong>${esc(safeCustomer)}</strong>,</p>
               <p style="margin:0; font-size:14px; color:#4b5563; line-height:1.6;">
                 Thanks for your order! Here's a summary for your records. This is not an official receipt / invoice.
               </p>
@@ -137,15 +146,15 @@ export function receiptEmailTemplate({
           <tr>
             <td style="padding:20px 32px 0 32px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px; color:#374151;">
-                <tr><td style="padding:4px 0;"><strong>Order No.</strong></td><td style="padding:4px 0;" align="right">${orderNumber}</td></tr>
-                <tr><td style="padding:4px 0;"><strong>Date &amp; Time</strong></td><td style="padding:4px 0;" align="right">${orderDatetime}</td></tr>
-                <tr><td style="padding:4px 0;"><strong>Order Type</strong></td><td style="padding:4px 0;" align="right">${orderType}</td></tr>
+                <tr><td style="padding:4px 0;"><strong>Order No.</strong></td><td style="padding:4px 0;" align="right">${esc(orderNumber)}</td></tr>
+                <tr><td style="padding:4px 0;"><strong>Date &amp; Time</strong></td><td style="padding:4px 0;" align="right">${esc(orderDatetime)}</td></tr>
+                <tr><td style="padding:4px 0;"><strong>Order Type</strong></td><td style="padding:4px 0;" align="right">${esc(orderType)}</td></tr>
                 ${
                   staffName
-                    ? `<tr><td style="padding:4px 0;"><strong>Served / Placed by</strong></td><td style="padding:4px 0;" align="right">${staffName}</td></tr>`
+                    ? `<tr><td style="padding:4px 0;"><strong>Served / Placed by</strong></td><td style="padding:4px 0;" align="right">${esc(staffName)}</td></tr>`
                     : ''
                 }
-                <tr><td style="padding:4px 0;"><strong>Payment Method</strong></td><td style="padding:4px 0;" align="right">${paymentMethod}</td></tr>
+                <tr><td style="padding:4px 0;"><strong>Payment Method</strong></td><td style="padding:4px 0;" align="right">${esc(paymentMethod)}</td></tr>
                 <tr>
                   <td style="padding:4px 0;"><strong>Status</strong></td>
                   <td style="padding:4px 0;" align="right">
@@ -191,15 +200,15 @@ export function receiptEmailTemplate({
               <p style="margin:0; font-size:11px; color:#9ca3af; line-height:1.6;">
                 This order summary is provided for your reference only and does not serve as an official receipt or invoice.
                 For concerns about this order, please reply to this email or contact us at ${
-                  businessContact || 'the store'
+                  esc(businessContact || 'the store')
                 }.
               </p>
             </td>
           </tr>
           <tr>
             <td style="background-color:#f9fafb; padding:20px 32px; text-align:center;">
-              <p style="margin:0; font-size:12px; color:#9ca3af;">${businessName}${
-                businessAddress ? ` · ${businessAddress}` : ''
+              <p style="margin:0; font-size:12px; color:#9ca3af;">${esc(businessName)}${
+                businessAddress ? ` · ${esc(businessAddress)}` : ''
               }</p>
             </td>
           </tr>

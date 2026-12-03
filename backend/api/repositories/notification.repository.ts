@@ -9,22 +9,28 @@ import mongoose from 'mongoose';
 // linger in the owner bell (Reports > Staff shows that activity instead).
 const VISIBLE_ADMIN_TYPE = {$nin: ['staff_activity']};
 
+// The bell shows the newest ones only; unread counts are separate queries.
+const NOTIFICATION_LIST_LIMIT = 50;
+
 export const notificationRepository = {
   listByCustomerId: (customerId: string) =>
     NotificationModel.find({target: 'customer', customerId})
       .sort({createdAt: -1})
+      .limit(NOTIFICATION_LIST_LIMIT)
       .lean()
       .exec(),
 
   listByAdminId: (adminId: string) =>
     NotificationModel.find({target: 'admin', adminId, type: VISIBLE_ADMIN_TYPE})
       .sort({createdAt: -1})
+      .limit(NOTIFICATION_LIST_LIMIT)
       .lean()
       .exec(),
 
   listByCashierId: (cashierId: string) =>
     NotificationModel.find({target: 'cashier', cashierId})
       .sort({createdAt: -1})
+      .limit(NOTIFICATION_LIST_LIMIT)
       .lean()
       .exec(),
 

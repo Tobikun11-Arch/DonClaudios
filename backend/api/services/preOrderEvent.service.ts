@@ -19,6 +19,7 @@ import {newsletterService} from './newsletter.service';
 import {ApiError} from '../utils/error';
 import {needsPhoneVerification} from './accountSecurity.service';
 import {findSizeConflicts} from '../utils/preOrderSize';
+import {inBackground} from '../utils/background';
 
 /*
  * Dated pre-orders ("Holiday pre-orders").
@@ -568,7 +569,7 @@ export const preOrderEventService = {
     if (firstPublish) event.publishedAt = new Date();
     await event.save();
     if (firstPublish) {
-      void announceToCustomers(event);
+      inBackground('pre-order announcement', () => announceToCustomers(event));
       newsletterService.announcePreOrderDate(event, formatPickup(event.pickupDate));
     }
     return this.getForOwner(id);
@@ -880,7 +881,10 @@ export const preOrderEventService = {
         throw error;
       }
 
-      void notifyStaffNewPreOrder(order);
+      // Awaited: Vercel may freeze the function right after the response.
+      await notifyStaffNewPreOrder(order).catch(error =>
+        console.error('Failed to notify staff of new pre-order', error)
+      );
       return order;
     } catch (error) {
       for (const t of taken) await giveSize(eventId, t.sizeId, t.quantity).catch(() => undefined);

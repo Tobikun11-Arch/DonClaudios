@@ -35,7 +35,11 @@ import {
 import {downPaymentAmount} from '../config/paymentFees';
 import {preOrderEventService} from '../services/preOrderEvent.service';
 import {assertCashierMayHandle, notifyOwners} from '../services/ownerNotify.service';
-import {assertOrderCustomerAccess} from '../utils/orderAccess';
+import {
+  assertOrderCustomerAccess,
+  limitedOrderView,
+  newTrackingToken
+} from '../utils/orderAccess';
 import {
   buildPrepSnapshot,
   evaluateOrderTiming,
@@ -417,22 +421,8 @@ export const orderController = {
         throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
       }
 
-      if (!req.auth) {
-        if (!order.isGuest || !order.guestInfo) {
-          throw new ApiError(403, 'FORBIDDEN', 'Order not found');
-        }
-        // Tracking is by tracking number (order id) only.
-      } else if (req.auth.type === 'customer') {
-        if (
-          order.isGuest ||
-          !order.customerId ||
-          String(order.customerId) !== req.auth.userId
-        ) {
-          throw new ApiError(403, 'FORBIDDEN', 'Order not found');
-        }
-      } else {
-        throw new ApiError(403, 'FORBIDDEN', 'Order not found');
-      }
+      // Id alone still tracks (old emails), but without personal details.
+      const access = assertOrderCustomerAccess(order, req, {allowIdOnly: true});
 
       const items = await orderItemRepository.listByOrderIds([String(order._id)]);
 
@@ -451,15 +441,14 @@ export const orderController = {
         String(order._id)
       );
 
-      res.json({
-        order: {
-          ...order.toObject(),
-          customerName,
-          paymentMethod: transaction?.paymentMethod,
-          items,
-          prepTiming: evaluateOrderTiming(order)
-        }
-      });
+      const view = {
+        ...order.toObject(),
+        customerName,
+        paymentMethod: transaction?.paymentMethod,
+        items,
+        prepTiming: evaluateOrderTiming(order)
+      };
+      res.json({order: access === 'limited' ? limitedOrderView(view) : view});
     } catch (error) {
       next(error);
     }
@@ -472,21 +461,7 @@ export const orderController = {
         throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
       }
 
-      if (!req.auth) {
-        if (!order.isGuest || !order.guestInfo) {
-          throw new ApiError(403, 'FORBIDDEN', 'Order not found');
-        }
-      } else if (req.auth.type === 'customer') {
-        if (
-          order.isGuest ||
-          !order.customerId ||
-          String(order.customerId) !== req.auth.userId
-        ) {
-          throw new ApiError(403, 'FORBIDDEN', 'Order not found');
-        }
-      } else {
-        throw new ApiError(403, 'FORBIDDEN', 'Order not found');
-      }
+      assertOrderCustomerAccess(order, req);
 
       const reasonText =
         typeof req.body?.reason === 'string' && req.body.reason.trim().length > 0
@@ -913,7 +888,8 @@ export const orderController = {
         isOnline: true
       });
 
-      notifyCashiersOfNewOrder(String(order._id), safeTotalAmount);
+      // Awaited: Vercel may freeze the function right after the response.
+      await notifyCashiersOfNewOrder(String(order._id), safeTotalAmount);
 
       res.status(201).json({order, transaction});
     } catch (error) {
@@ -1022,6 +998,7 @@ export const orderController = {
       } = req.body;
       // Optional; never fails the order (see config/acquisition.ts).
       const acquisition = sanitizeAcquisition(rawAcquisition);
+      const trackingToken = newTrackingToken();
 
       if (!guestInfo || typeof guestInfo !== 'object') {
         throw new ApiError(400, 'VALIDATION_ERROR', 'guestInfo is required');
@@ -1184,6 +1161,7 @@ export const orderController = {
               {
                 customerId: null,
                 isGuest: true,
+                trackingToken,
                 guestInfo: {
                   firstName: guestInfo.firstName,
                   lastName: guestInfo.lastName,
@@ -1239,6 +1217,7 @@ export const orderController = {
           order = await orderRepository.create({
             customerId: null,
             isGuest: true,
+            trackingToken,
             guestInfo: {
               firstName: guestInfo.firstName,
               lastName: guestInfo.lastName,
@@ -1296,7 +1275,8 @@ export const orderController = {
 
       await guestOrderGuardService.recordPlaced(guardCtx, order._id);
 
-      notifyCashiersOfNewOrder(String(order._id), safeTotalAmount);
+      // Awaited: Vercel may freeze the function right after the response.
+      await notifyCashiersOfNewOrder(String(order._id), safeTotalAmount);
 
       if (isNonEmptyString(guestInfo.email)) {
         try {
@@ -1324,7 +1304,7 @@ export const orderController = {
               lineTotal: i.price * i.quantity
             })),
             total: safeTotalAmount,
-            trackUrl: `${siteUrl}/order-confirmation/${trackingNumber}`,
+            trackUrl: `${siteUrl}/order-confirmation/${trackingNumber}?t=${trackingToken}`,
             imageUrl: `${siteUrl}/assets/Template/order_tracking_email.jpg`,
             businessName: "DonClaudio's Lechon House",
             businessPhone: Array.isArray(contact.phones) ? contact.phones[0] : undefined,
@@ -1895,18 +1875,17 @@ export const orderController = {
         if (delta === 0) continue;
         const product = await productRepository.findById(productId);
         if (!product) continue;
-        const previousStock = product.stock;
-        // delta > 0 means more consumed -> stock decreases.
-        const newStock = previousStock - delta;
-        if (newStock < 0) {
+        // delta > 0 means more consumed -> stock decreases (one database step).
+        const updated = await productRepository.changeStock(productId, -delta);
+        if (!updated) {
           throw new ApiError(
             400,
             'INSUFFICIENT_STOCK',
             `Insufficient stock for "${product.name}"`
           );
         }
-        product.stock = newStock;
-        await product.save();
+        const newStock = updated.stock;
+        const previousStock = newStock + delta;
         try {
           await stockMovementRepository.create({
             productId: productId as any,
@@ -2061,6 +2040,16 @@ export const orderController = {
       // Each kind of order has its own steps (see config/orderFlow.ts): only
       // the store's own rider goes "on the way"; pick-up, reservation and
       // customer-booked couriers use "ready" instead.
+      // A cancelled order may already be refunded and its stock returned:
+      // reopening it would ship food that was paid back.
+      if (order.orderStatus === 'cancelled' && status !== 'cancelled') {
+        throw new ApiError(
+          409,
+          'ORDER_CANCELLED',
+          "This order was cancelled and can't be reopened. Create a new order instead."
+        );
+      }
+
       if (!isStatusAllowed(order, status)) {
         throw new ApiError(400, 'VALIDATION_ERROR', staffFlowError(order, status));
       }

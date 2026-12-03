@@ -243,9 +243,11 @@ export function ProfileTab() {
       save: v => persist({lastName: v})
     },
     {
-      label: 'Phone number',
+      // Changed only with an SMS code, in the Security card below.
+      label: 'Phone number (change it under Security)',
       value: user.phoneNumber ?? '',
-      save: v => persist({phoneNumber: v})
+      save: () => {},
+      readOnly: true
     },
     {
       label: 'Address',

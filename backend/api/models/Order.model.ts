@@ -142,6 +142,8 @@ export interface OrderDocument extends mongoose.Document {
   deliveryLocation?: {lat: number; lng: number} | null;
   /** Guest orders only: where the guest came from (account orders use the customer's). */
   acquisition?: Acquisition | null;
+  /** Guest online orders: secret for the tracking link (old orders have none). */
+  trackingToken?: string | null;
   /** Courier the customer books themself (self-booked delivery only). */
   courier?: {
     provider: 'lalamove' | 'grab_express' | 'move_it' | 'other';
@@ -343,6 +345,7 @@ const OrderSchema = new Schema<OrderDocument>(
       default: null
     },
     acquisition: {type: AcquisitionSchema, default: undefined},
+    trackingToken: {type: String, default: null},
     orderSource: {
       type: String,
       enum: ['online', 'in-store'],

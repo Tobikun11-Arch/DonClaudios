@@ -24,7 +24,8 @@ export const paymentController = {
   async getSummary(req: Request, res: Response, next: NextFunction) {
     try {
       let order = await loadOrder(req.params.id);
-      if (!isStaff(req)) assertOrderCustomerAccess(order, req);
+      // Status and amounts only, no personal details: id alone is enough.
+      if (!isStaff(req)) assertOrderCustomerAccess(order, req, {allowIdOnly: true});
       // Don't depend on the webhook alone to leave "Confirming your payment".
       if (await paymentService.syncPendingFromXendit(String(order._id))) {
         order = await loadOrder(req.params.id);
@@ -43,6 +44,7 @@ export const paymentController = {
   async checkout(req: Request, res: Response, next: NextFunction) {
     try {
       const order = await loadOrder(req.params.id);
+      // The invoice shows the guest's name and email, and replaces any open one.
       assertOrderCustomerAccess(order, req);
 
       const kind = req.body?.kind;
@@ -101,8 +103,8 @@ export const paymentController = {
     try {
       const order = await loadOrder(req.params.id);
       assertOrderCustomerAccess(order, req);
-
       const method = req.body?.method;
+
       if (method === 'in_store') {
         await paymentService.chooseInStoreBalance(order);
         const updated = await orderRepository.findById(String(order._id));
@@ -146,7 +148,7 @@ export const paymentController = {
               ? 'no_show'
               : 'store';
       } else {
-        assertOrderCustomerAccess(order, req);
+        assertOrderCustomerAccess(order, req, {allowIdOnly: true});
       }
       res.status(200).json({quote: await paymentService.quoteCancellation(order, by)});
     } catch (error) {

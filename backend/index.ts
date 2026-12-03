@@ -25,30 +25,24 @@ const corsOptions: cors.CorsOptions = {
       // Custom domain (the browser normally goes through the same-origin
       // /api proxy, so this is a safety net for any direct call).
       'https://donclaudios.com',
-      'https://www.donclaudios.com'
+      'https://www.donclaudios.com',
+      'https://don-claudios.vercel.app'
     ]);
     // Expo web dev server for the mobile POS (native apps send no Origin).
     if (process.env.NODE_ENV !== 'production') {
       allowedExact.add('http://localhost:8081');
     }
 
-    let originUrl: URL | null = null;
-    try {
-      originUrl = new URL(origin);
-    } catch {
-      originUrl = null;
-    }
-
-    const isAllowed =
-      allowedExact.has(origin) ||
-      (originUrl?.protocol === 'https:' &&
-        originUrl.hostname.toLowerCase().endsWith('.vercel.app'));
+    // Exact origins only: a "*.vercel.app" wildcard let any stranger's Vercel
+    // site make signed-in requests. Previews still work through their own
+    // same-origin /api proxy, which needs no CORS.
+    const isAllowed = allowedExact.has(origin);
 
     return callback(null, isAllowed);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Cookie', 'x-guest-session-id', 'x-client'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Cookie', 'x-guest-session-id', 'x-client', 'x-order-token', 'x-order-phone'],
   // Lets the browser read the report number / file name of exported PDFs.
   exposedHeaders: ['Content-Disposition', 'X-Report-Number']
 };
@@ -73,7 +67,11 @@ app.use(errorHandler);
 let dbInitPromise: Promise<unknown> | null = null;
 const ensureDb = () => {
   if (!dbInitPromise) {
-    dbInitPromise = connectDb();
+    // Forget a failed attempt so the next request retries instead of 500ing forever.
+    dbInitPromise = connectDb().catch(error => {
+      dbInitPromise = null;
+      throw error;
+    });
   }
   return dbInitPromise;
 };

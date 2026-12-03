@@ -214,9 +214,11 @@ function redirectUrls(order: OrderDocument) {
   const path = order.isGuest
     ? `/order-confirmation/${String(order._id)}`
     : `/customer/dashboard/order-confirmation/${String(order._id)}`;
+  // Guests come back with their tracking secret, even on another device.
+  const token = order.isGuest && order.trackingToken ? `&t=${order.trackingToken}` : '';
   return {
-    successRedirectUrl: `${base}${path}?payment=success`,
-    failureRedirectUrl: `${base}${path}?payment=failed`
+    successRedirectUrl: `${base}${path}?payment=success${token}`,
+    failureRedirectUrl: `${base}${path}?payment=failed${token}`
   };
 }
 

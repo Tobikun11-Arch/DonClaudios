@@ -1,3 +1,4 @@
+import type mongoose from 'mongoose';
 import {
   SupportMessageDocument,
   SupportMessageModel
@@ -48,9 +49,11 @@ export const supportMessageRepository = {
       readAt: null
     }).exec(),
 
-  listConversationSummaries: () =>
+  listConversationSummaries: (conversationIds: mongoose.Types.ObjectId[]) =>
     SupportMessageModel.aggregate([
-      {$match: {senderType: {$ne: 'system'}}},
+      // Only the listed conversations: sorting every message ever stored
+      // would get slow and then fail at Mongo's sort memory limit.
+      {$match: {conversationId: {$in: conversationIds}, senderType: {$ne: 'system'}}},
       {$sort: {createdAt: 1}},
       {
         $group: {
@@ -64,9 +67,9 @@ export const supportMessageRepository = {
       {$sort: {lastMessageAt: -1}}
     ]).exec(),
 
-  unreadCountsByConversation: () =>
+  unreadCountsByConversation: (conversationIds: mongoose.Types.ObjectId[]) =>
     SupportMessageModel.aggregate([
-      {$match: {senderType: 'customer', readAt: null}},
+      {$match: {conversationId: {$in: conversationIds}, senderType: 'customer', readAt: null}},
       {
         $group: {
           _id: '$conversationId',

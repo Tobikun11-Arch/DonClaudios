@@ -6,6 +6,21 @@ import {assertCashierMayHandle} from '../services/ownerNotify.service';
 import {orderRepository} from '../repositories/order.repository';
 import {courierBookingService} from '../services/courierBooking.service';
 import {resolveActor} from '../utils/actor';
+import {hasGuestProof} from '../utils/orderAccess';
+
+/** Guest routes: the order id alone is not enough (ids are guessable). */
+async function loadGuestOrderWithProof(req: Request) {
+  const order = await orderRepository.findById(req.params.id).catch(() => null);
+  if (!order || !order.isGuest) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
+  if (!hasGuestProof(order, req)) {
+    throw new ApiError(
+      403,
+      'ORDER_PROOF_REQUIRED',
+      'Please enter the phone number you used for this order to continue.'
+    );
+  }
+  return order;
+}
 
 /** Cashiers cannot read or answer pre-order follow-ups. */
 async function guardPreOrder(req: Request) {
@@ -41,6 +56,7 @@ export const orderMessageController = {
 
   async listForGuest(req: Request, res: Response, next: NextFunction) {
     try {
+      await loadGuestOrderWithProof(req);
       const messages = await orderMessageService.listForGuest(req.params.id);
       res.status(200).json({messages});
     } catch (error) {
@@ -50,6 +66,7 @@ export const orderMessageController = {
 
   async sendByGuest(req: Request, res: Response, next: NextFunction) {
     try {
+      await loadGuestOrderWithProof(req);
       const message = await orderMessageService.sendByGuest(
         req.params.id,
         typeof req.body?.body === 'string' ? req.body.body : ''
@@ -110,8 +127,7 @@ export const orderMessageController = {
   /** Guest version: the order id is the link they hold (guest orders only). */
   async bookCourierAsGuest(req: Request, res: Response, next: NextFunction) {
     try {
-      const order = await orderRepository.findById(req.params.id);
-      if (!order || !order.isGuest) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
+      const order = await loadGuestOrderWithProof(req);
       const name = [order.guestInfo?.firstName, order.guestInfo?.lastName].filter(Boolean).join(' ') || null;
       const updated = await courierBookingService.book(req.params.id, req.body ?? {}, {id: null, type: 'guest', name});
       res.status(200).json({order: updated});

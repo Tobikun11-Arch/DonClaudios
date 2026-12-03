@@ -5,6 +5,7 @@ import axios, {
   InternalAxiosRequestConfig
 } from 'axios';
 import type {ApiErrorPayload, NormalizedApiError} from './types';
+import {guestOrderProofHeaders} from '@/lib/orders/guestOrderProof';
 
 // Hard-coded to the same-origin proxy path. The browser must NEVER call the
 // backend directly: cross-origin requests drop auth cookies on iOS/Safari ITP.
@@ -104,9 +105,13 @@ export const httpClient = (() => {
     }
   });
 
-  client.interceptors.request.use(
-    (config: InternalAxiosRequestConfig) => config
-  );
+  client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+    // Guest orders: prove ownership with the saved tracking token / phone.
+    for (const [name, value] of Object.entries(guestOrderProofHeaders(config.url))) {
+      config.headers.set(name, value);
+    }
+    return config;
+  });
 
   client.interceptors.response.use(
     (response: AxiosResponse) => response,

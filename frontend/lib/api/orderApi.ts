@@ -1,6 +1,7 @@
 import {httpClient} from './httpClient';
 import type {ReportPreset} from '@/lib/types/report';
 import {getAcquisitionPayload} from '@/lib/acquisition';
+import {saveGuestOrderProof} from '@/lib/orders/guestOrderProof';
 
 export type GuestOrderItemInput = {
   productId: string;
@@ -67,6 +68,7 @@ export type CreatedGuestOrderResponse = {
     _id: string;
     orderStatus: string;
     orderNumber?: string;
+    trackingToken?: string | null;
   };
   transaction: {
     _id: string;
@@ -201,6 +203,10 @@ export type OrderHistoryEntry = {
   riderNotes?: string;
   orderStatus: string;
   isGuest: boolean;
+  /** Guest online orders: secret of the tracking link. */
+  trackingToken?: string | null;
+  /** Opened by tracking number only: personal details are hidden. */
+  limited?: boolean;
   changeFor?: string;
   cancelReason?: string;
   estimatedPrepMinutes?: number | null;
@@ -333,6 +339,10 @@ export async function createGuestOrder(body: CreateGuestOrderInput) {
     '/orders/guest',
     {...body, acquisition: getAcquisitionPayload()}
   );
+  const order = res.data?.order;
+  if (order?._id && order.trackingToken) {
+    saveGuestOrderProof(order._id, {token: order.trackingToken});
+  }
   return res.data;
 }
 
