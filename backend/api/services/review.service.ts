@@ -8,11 +8,26 @@ import {notificationService} from './notification.service';
 import {reviewReplyEmailTemplate} from '../templates/reviewReplyEmail';
 import type {CustomerDocument} from '../models/Customer.model';
 import type {AdminDocument} from '../models/Admin.model';
+import type {ReviewDocument} from '../models/Review.model';
 
 // Card #228: reviews publish on submit. Only 1-star reviews wait for the owner
 // (approve/reject as a dispute check). Bad words are never blocked; the stored
 // text stays original for the owner and is masked whenever it is shown publicly.
 const NEEDS_OWNER_REVIEW_MAX_RATING = 1;
+
+const STORE_TEAM = "DonClaudio's Team";
+
+/** Customers see store replies as the store, never the staff member. */
+function hideStaffName<T extends {authorType: string; senderName: string}>(message: T): T {
+  return message.authorType === 'admin' ? {...message, senderName: STORE_TEAM} : message;
+}
+
+/** A customer's own review, without staff names or staff ids. */
+function forCustomer(review: ReviewDocument | null) {
+  if (!review) return review;
+  const {moderatedBy: _moderatedBy, repliedBy: _repliedBy, ...obj} = review.toObject();
+  return {...obj, messages: (obj.messages ?? []).map(hideStaffName)};
+}
 
 export const reviewService = {
   async listPublic() {
@@ -39,7 +54,7 @@ export const reviewService = {
         comment: maskText(obj.comment),
         reply: obj.reply ? maskText(obj.reply) : obj.reply,
         messages: (obj.messages ?? []).map(message => ({
-          ...message,
+          ...hideStaffName(message),
           body: maskText(message.body)
         })),
         profilePhoto,
@@ -61,7 +76,8 @@ export const reviewService = {
   },
 
   async listMyReviews(customerId: string) {
-    return reviewRepository.listByCustomerId(customerId);
+    const reviews = await reviewRepository.listByCustomerId(customerId);
+    return reviews.map(forCustomer);
   },
 
   async getEligibility(customerId: string) {
@@ -337,6 +353,6 @@ export const reviewService = {
       console.error('Failed to notify admins about customer reply', error);
     }
 
-    return updated;
+    return forCustomer(updated);
   }
 };

@@ -15,6 +15,17 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+/** Customers and guests see store replies as "DonClaudio's", never the staff member. */
+async function listForCustomerView(orderId: string) {
+  const messages = await orderMessageRepository.listByOrderId(orderId);
+  return messages.map(m => {
+    const msg = m.toObject();
+    if (msg.authorType !== 'admin') return msg;
+    const {adminId: _adminId, ...rest} = msg;
+    return {...rest, senderName: "DonClaudio's"};
+  });
+}
+
 async function getOrderOrThrow(orderId: string) {
   const order = await orderRepository.findById(orderId);
   if (!order) {
@@ -109,7 +120,7 @@ export const orderMessageService = {
         'You can only view messages for your own orders'
       );
     }
-    return orderMessageRepository.listByOrderId(orderId);
+    return listForCustomerView(orderId);
   },
 
   /**
@@ -121,7 +132,7 @@ export const orderMessageService = {
     if (!order.isGuest) {
       throw new ApiError(403, 'FORBIDDEN', 'Order not found');
     }
-    return orderMessageRepository.listByOrderId(orderId);
+    return listForCustomerView(orderId);
   },
 
   async sendByGuest(orderId: string, body: string) {
