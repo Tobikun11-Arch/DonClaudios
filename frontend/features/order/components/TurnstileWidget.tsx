@@ -97,10 +97,11 @@ export function TurnstileWidget({
   if (!TURNSTILE_ENABLED) return null;
 
   return (
-    <div className="mt-4 flex flex-col items-center gap-1">
+    // Floats bottom-right; below `lg` it sits above the checkout's sticky order bar.
+    <div className="fixed bottom-40 right-4 z-40 flex max-w-[300px] flex-col items-end gap-1 lg:bottom-4">
       <div ref={containerRef} />
       {loadFailed ? (
-        <p className="text-center text-xs font-medium text-red-600 dark:text-red-300">
+        <p className="rounded-lg bg-white px-3 py-2 text-xs font-medium text-red-600 shadow-md dark:bg-gray-900 dark:text-red-300">
           The security check could not load. Please refresh the page or turn
           off any content blocker.
         </p>

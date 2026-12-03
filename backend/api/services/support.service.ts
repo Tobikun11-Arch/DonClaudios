@@ -283,7 +283,11 @@ export const supportService = {
     await supportMessageRepository.markReadForCustomer(
       String(conversation._id)
     );
-    return messages;
+    // Customers see staff replies as the store, never the staff member.
+    return messages.map(m => {
+      const msg = m.toObject();
+      return msg.senderType === 'owner' ? {...msg, senderName: "DonClaudio's"} : msg;
+    });
   },
 
   async sendByCustomer(
