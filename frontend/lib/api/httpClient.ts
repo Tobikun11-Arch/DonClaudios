@@ -75,6 +75,25 @@ export async function normalizeAxiosError(error: unknown): Promise<NormalizedApi
     };
   }
 
+  // The server answered, just not with JSON (e.g. a proxy or rate limiter):
+  // not a network problem, so don't say "check your connection".
+  if (status === 429) {
+    return {
+      status,
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Too many attempts. Please wait a few minutes and try again.',
+      details: undefined
+    };
+  }
+  if (status) {
+    return {
+      status,
+      code: `HTTP_${status}`,
+      message: status >= 500 ? 'Something went wrong on our side. Please try again.' : axiosError.message,
+      details: undefined
+    };
+  }
+
   return {
     ...fallback,
     status,
