@@ -16,6 +16,7 @@ import {
   orderedTodayByProduct,
   type PreOrderProductLike
 } from './preOrder.service';
+import {assertPromoWithinLimit, promoOrderedByProduct} from './promoLimit.service';
 
 /**
  * Pre-order guards shared by the cart and the guest order-creation path.
@@ -168,6 +169,10 @@ export async function assertPreOrderOrderable(input: {
   }
   if (product?.preOrderOnly === true) {
     throw new ApiError(400, 'PREORDER_ONLY_PRODUCT', `"${product.name}" is only available through Holiday Pre-orders. Please order it from the Pre-orders section.`);
+  }
+  if (product?.promoPurchaseLimit) {
+    const ordered = await promoOrderedByProduct(input.customerId, [product]);
+    assertPromoWithinLimit(product, ordered.get(String(product._id)) ?? 0, input.requestedTotal);
   }
   if (!product || product.isPreOrder !== true) {
     return;

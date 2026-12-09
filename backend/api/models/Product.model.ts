@@ -101,6 +101,8 @@ export interface ProductDocument extends mongoose.Document {
   promoStartDate?: Date;
   promoEndDate?: Date;
   isPromoActive?: boolean;
+  /** Max one customer may buy of this Promo item while it runs. Null = no limit. */
+  promoPurchaseLimit?: number | null;
   /**
    * Newsletter guard: null = not emailed yet, a date = emailed. Missing on
    * products made before the newsletter, so editing those never emails.
@@ -173,6 +175,7 @@ const ProductSchema = new Schema<ProductDocument>(
     promoStartDate: {type: Date, default: undefined},
     promoEndDate: {type: Date, default: undefined},
     isPromoActive: {type: Boolean, default: undefined},
+    promoPurchaseLimit: {type: Number, min: 1, default: null},
     // No default on purpose: missing (old products) must stay distinct from null.
     newsletterSentAt: {type: Date},
     createdBy: {type: Schema.Types.ObjectId, ref: 'Admin', required: true}

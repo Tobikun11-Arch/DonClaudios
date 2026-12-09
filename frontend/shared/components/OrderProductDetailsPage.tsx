@@ -251,8 +251,13 @@ export default function OrderProductDetailsPage({id}: {id: string}) {
     if (preOrderLimit != null) {
       return Math.max(1, preOrderLimit - qtyInCart);
     }
+    // The owner's per-customer promo limit.
+    const promoLimit = product?.promoPurchaseLimit;
+    if (promoLimit != null) {
+      return Math.max(0, (product?.promoRemainingAllowance ?? promoLimit) - qtyInCart);
+    }
     return Infinity;
-  }, [preOrderAllowance, preOrderLimit, qtyInCart]);
+  }, [preOrderAllowance, preOrderLimit, qtyInCart, product]);
 
   /**
    * What the stepper actually shows and adds.
@@ -288,6 +293,9 @@ export default function OrderProductDetailsPage({id}: {id: string}) {
         ? `${product.name} — ${preOrder.statusLine}. Please check back then.`
         : preOrderClosedMessage(product.name);
     }
+    if (product.promoPurchaseLimit != null && maxSelectableQty <= 0) {
+      return `"${product.name}" is limited to ${product.promoPurchaseLimit} per customer.`;
+    }
     if (preOrderAllowance != null) {
       if (qtyInCart >= preOrderAllowance) {
         return preOrderLimitMessage({
@@ -314,7 +322,8 @@ export default function OrderProductDetailsPage({id}: {id: string}) {
     preOrderAllowance,
     preOrderOrderedToday,
     qtyInCart,
-    isSignedIn
+    isSignedIn,
+    maxSelectableQty
   ]);
 
   const preOrderLive =
@@ -523,11 +532,12 @@ export default function OrderProductDetailsPage({id}: {id: string}) {
                         >
                           <Minus className="h-3.5 w-3.5 text-gray-600 dark:text-gray-300" />
                         </button>
-                        <span className="min-w-6 text-center">{qty}</span>
+                        <span className="min-w-6 text-center">{selectableQty}</span>
                         <button
                           type="button"
-                          onClick={() => setQty(q => q + 1)}
-                          className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-gray-300 bg-white hover:bg-gray-50 transition-colors dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+                          onClick={() => setQty(q => Math.min(q + 1, maxSelectableQty))}
+                          disabled={selectableQty >= maxSelectableQty}
+                          className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-gray-300 bg-white hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
                           aria-label="Increase quantity"
                         >
                           <Plus className="h-3.5 w-3.5 text-gray-600 dark:text-gray-300" />
@@ -536,11 +546,19 @@ export default function OrderProductDetailsPage({id}: {id: string}) {
                       <Button
                         type="button"
                         onClick={handleAddToCart}
+                        disabled={selectableQty <= 0}
                         className="flex-1 h-13.5 rounded-full text-[17px] font-medium bg-[#2F4A3A] text-white"
                       >
-                        Add to cart · {formatPeso(promoState.discountPrice * qty, true)}
+                        {selectableQty <= 0
+                          ? 'Limit reached'
+                          : <>Add to cart · {formatPeso(promoState.discountPrice * selectableQty, true)}</>}
                       </Button>
                     </div>
+                    {product.promoPurchaseLimit != null && (
+                      <p className="mt-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+                        Limit {product.promoPurchaseLimit} per customer
+                      </p>
+                    )}
                     <p className="mt-5 text-[13px] leading-relaxed text-gray-500 dark:text-gray-400">
                       This promo is available for a limited time. Add it to your
                       cart before it expires!

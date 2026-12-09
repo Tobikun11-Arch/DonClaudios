@@ -836,6 +836,25 @@ export function ProductFormModal({
                   />
                   <Label htmlFor="isPromoActive">Active Promo</Label>
                 </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="promoPurchaseLimit">Limit per customer</Label>
+                  <Input
+                    id="promoPurchaseLimit"
+                    type="number"
+                    inputMode="numeric"
+                    step={1}
+                    min={1}
+                    max={999}
+                    value={form.promoPurchaseLimit}
+                    onChange={e => onFormChange('promoPurchaseLimit', sanitizeInteger(e.target.value))}
+                    placeholder="No limit"
+                    disabled={isDisabled}
+                  />
+                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                    How many one customer can buy while this promo runs. Leave blank for no limit.
+                  </p>
+                </div>
               </div>
             </div>
           </>

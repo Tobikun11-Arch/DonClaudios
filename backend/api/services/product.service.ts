@@ -28,6 +28,7 @@ import {
 import {attachBundleStock, prepareBundleItems} from './bundle.service';
 import {ProductModel} from '../models/Product.model';
 import {attachPreOrderAllowance} from './preOrder.service';
+import {attachPromoAllowance} from './promoLimit.service';
 import {newsletterService} from './newsletter.service';
 
 /**
@@ -254,7 +255,9 @@ export const productService = {
         // on and inside their dates. The owner sees all, to edit them.
         !(options.hideExpiredPromos && (isEmbeddedPromoExpired(p, now) || !isEmbeddedPromoLive(p, now)))
     );
-    return attachBundleStock(await attachPreOrderAllowance(visible, customerId));
+    return attachBundleStock(
+      await attachPromoAllowance(await attachPreOrderAllowance(visible, customerId), customerId)
+    );
   },
 
   async getById(id: string, includePreOrder = true, customerId?: string) {
@@ -269,7 +272,7 @@ export const productService = {
       [product],
       customerId
     );
-    const [withStock] = await attachBundleStock([withAllowance]);
+    const [withStock] = await attachBundleStock(await attachPromoAllowance([withAllowance], customerId));
     return withStock;
   },
 
@@ -298,6 +301,7 @@ export const productService = {
       promoStartDate?: string;
       promoEndDate?: string;
       isPromoActive?: boolean;
+      promoPurchaseLimit?: number | null;
       isPreOrder?: boolean;
       preOrderOnly?: boolean;
       preOrderPurchaseLimit?: number | null;
@@ -379,6 +383,7 @@ export const productService = {
       promoStartDate?: string;
       promoEndDate?: string;
       isPromoActive?: boolean;
+      promoPurchaseLimit?: number | null;
       isPreOrder?: boolean;
       preOrderOnly?: boolean;
       preOrderPurchaseLimit?: number | null;
