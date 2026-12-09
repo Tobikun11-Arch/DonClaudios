@@ -78,6 +78,12 @@ export type Product = {
   promoStartDate?: string;
   promoEndDate?: string;
   isPromoActive?: boolean;
+  /** Max one customer may buy while the promo runs (null = no limit). */
+  promoPurchaseLimit?: number | null;
+  /** Signed-in customer's count so far (null for guests). */
+  promoOrderedCount?: number | null;
+  /** How many more this customer may still buy; set only when there is a limit. */
+  promoRemainingAllowance?: number | null;
   createdBy: string | {firstName: string; lastName: string} | null;
   createdAt?: string;
   updatedAt?: string;
@@ -124,6 +130,7 @@ export type CreateProductBody = {
   promoStartDate?: string;
   promoEndDate?: string;
   isPromoActive?: boolean;
+  promoPurchaseLimit?: number | null;
 };
 
 export type CreateProductResponse = {

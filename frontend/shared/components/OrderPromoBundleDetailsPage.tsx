@@ -4,7 +4,7 @@ import {Button} from '@/components/ui/button';
 import {Label} from '@/components/ui/label';
 import {usePublicPromosQuery} from '@/lib/hooks/promos/usePromos';
 import {useProductsQuery} from '@/lib/hooks/products/useProducts';
-import {AlertTriangle, ArrowLeft, Layers, Minus, Plus, ShoppingCart, Utensils} from 'lucide-react';
+import {AlertTriangle, ChevronLeft, Layers, Minus, Plus, ShoppingCart, Utensils} from 'lucide-react';
 import Image from 'next/image';
 import {usePathname, useRouter} from 'next/navigation';
 import {useMemo, useState} from 'react';
@@ -89,7 +89,11 @@ export default function OrderPromoBundleDetailsPage({id}: {id: string}) {
   const inCart = isCustomerRoute
     ? (cartItems.find(i => i.productId === id)?.quantity ?? 0)
     : (guestCart.find(i => i.productId === id)?.qty ?? 0);
-  const maxMore = Math.max(0, (summary?.maxOrderable ?? 0) - inCart);
+  // The owner's per-customer limit (server-computed for signed-in customers).
+  const limit = bundle?.promoPurchaseLimit ?? null;
+  const allowance = limit == null ? Infinity : (bundle?.promoRemainingAllowance ?? limit);
+  const limitLeft = Math.max(0, allowance - inCart);
+  const maxMore = Math.min(Math.max(0, (summary?.maxOrderable ?? 0) - inCart), limitLeft);
   const soldOut = !summary?.available;
   const canAdd = isBundle && !soldOut && maxMore > 0 && qty <= maxMore;
 
@@ -126,8 +130,8 @@ export default function OrderPromoBundleDetailsPage({id}: {id: string}) {
   };
 
   return (
-    <div className="flex min-h-screen justify-center bg-gray-50 dark:bg-gray-800">
-      <div className="mx-auto w-full max-w-6xl px-4 py-6">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-800">
+      <div className={'mx-auto w-full max-w-6xl px-4' + (isCustomerRoute ? ' py-6 pb-28' : ' py-12')}>
         {isCustomerRoute ? (
           <div className="mb-4 flex justify-end">
             <Button
@@ -154,16 +158,15 @@ export default function OrderPromoBundleDetailsPage({id}: {id: string}) {
           </div>
         ) : null}
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.back()}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
-            aria-label="Back"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">Bundle details</h1>
-        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          className="text-[#3c5e45] hover:text-[#3c5e45] hover:bg-[#3c5e45]/10 dark:text-[#7ed4a0] dark:hover:text-[#7ed4a0] dark:hover:bg-[#7ed4a0]/10"
+          onClick={() => router.back()}
+        >
+          <ChevronLeft className="h-5 w-5 mr-2" />
+          Back
+        </Button>
 
         {productsQuery.isLoading && (
           <div className="mt-8 text-sm text-gray-500 dark:text-gray-400">Loading bundle...</div>
@@ -181,7 +184,7 @@ export default function OrderPromoBundleDetailsPage({id}: {id: string}) {
 
         {bundle && summary && (
           <div className="mt-8 grid grid-cols-1 items-start gap-10 md:grid-cols-2">
-            <div className="w-full md:sticky md:top-24">
+            <div className="w-full">
               <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-gray-100 bg-white dark:border-gray-700 dark:bg-gray-900">
                 <Image
                   src={bundle.imageUrl && bundle.imageUrl.length > 0 ? bundle.imageUrl : '/assets/sample_menu.png'}
@@ -334,6 +337,8 @@ export default function OrderPromoBundleDetailsPage({id}: {id: string}) {
                 >
                   {soldOut ? (
                     'Sold out'
+                  ) : limitLeft === 0 ? (
+                    'Limit reached'
                   ) : maxMore === 0 ? (
                     'Max in cart'
                   ) : (
@@ -343,7 +348,13 @@ export default function OrderPromoBundleDetailsPage({id}: {id: string}) {
                   )}
                 </Button>
               </div>
-              {!soldOut && maxMore > 0 && maxMore <= 5 && (
+              {limit != null && (
+                <p className="mt-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+                  Limit {limit} per customer
+                  {limitLeft < limit ? ` · ${limitLeft} more for you` : ''}
+                </p>
+              )}
+              {!soldOut && maxMore > 0 && maxMore <= 5 && maxMore < limitLeft && (
                 <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-400">
                   Only {maxMore} more can be made with today&apos;s stock.
                 </p>

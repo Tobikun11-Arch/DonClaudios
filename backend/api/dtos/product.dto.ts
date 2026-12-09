@@ -69,6 +69,11 @@ export const createProductDto = z.object({
   promoStartDate: z.string().optional(),
   promoEndDate: z.string().optional(),
   isPromoActive: z.coerce.boolean().optional(),
+  // Per-customer cap for a Promo item; '' / null clears it.
+  promoPurchaseLimit: z.preprocess(
+    value => (value === '' || value === null ? null : value),
+    z.coerce.number().int().min(1).max(999).nullable().optional()
+  ),
   // Pre-order fields. The cross-field rules (eligible category, limit > 0,
   // deadline required and not in the past) are enforced in product.service
   // so the checks stay next to the database write.

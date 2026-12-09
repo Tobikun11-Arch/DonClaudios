@@ -57,6 +57,7 @@ import {customerStatusLabel, isStatusAllowed, parseCourier, staffFlowError} from
 import {settingsService} from '../services/settings.service';
 import {assertPreOrderItemsOrderable} from '../services/cart.service';
 import {isPositiveInteger, reserveOrderStock} from '../services/preOrder.service';
+import {assertPromoLimits} from '../services/promoLimit.service';
 import {
   deliveryLinesOf,
   snapshotOrderLines,
@@ -765,6 +766,7 @@ export const orderController = {
         const session = await mongoose.startSession();
         try {
           await session.withTransaction(async () => {
+            await assertPromoLimits({items: lines, customerId: req.auth!.userId as string, session});
             const stamps = await reserveOrderStock({
               items: stockLines,
               customerId: req.auth!.userId as string,
@@ -823,6 +825,7 @@ export const orderController = {
         }
       } catch (e: any) {
         if (e?.code === 20 || e?.codeName === 'IllegalOperation') {
+          await assertPromoLimits({items: lines, customerId: req.auth!.userId as string});
           const stamps = await reserveOrderStock({
             items: stockLines,
             customerId: req.auth!.userId as string
@@ -1152,6 +1155,7 @@ export const orderController = {
         const session = await mongoose.startSession();
         try {
           await session.withTransaction(async () => {
+            await assertPromoLimits({items: lines, session});
             const stamps = await reserveOrderStock({
               items: stockLines,
               session
@@ -1210,6 +1214,7 @@ export const orderController = {
         }
       } catch (e: any) {
         if (e?.code === 20 || e?.codeName === 'IllegalOperation') {
+          await assertPromoLimits({items: lines});
           const stamps = await reserveOrderStock({
             items: stockLines
           });

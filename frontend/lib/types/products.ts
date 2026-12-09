@@ -43,6 +43,8 @@ export type ProductFormState = {
   promoStartDate: string;
   promoEndDate: string;
   isPromoActive: boolean;
+  /** Per-customer cap as typed; '' = no limit. */
+  promoPurchaseLimit: string;
 };
 
 export const emptyProductForm: ProductFormState = {
@@ -72,5 +74,6 @@ export const emptyProductForm: ProductFormState = {
   discountAmount: '',
   promoStartDate: '',
   promoEndDate: '',
-  isPromoActive: true
+  isPromoActive: true,
+  promoPurchaseLimit: ''
 };

@@ -96,6 +96,8 @@ export function useProductForm(categories: Category[] = []) {
       promoStartDate: toDateInputValue(data.promoStartDate),
       promoEndDate: toDateInputValue(data.promoEndDate),
       isPromoActive: data.isPromoActive ?? true,
+      promoPurchaseLimit:
+        data.promoPurchaseLimit == null ? '' : String(data.promoPurchaseLimit),
       preOrderOnly: data.preOrderOnly === true,
       // Existing products default to no pre-order; only honour the stored
       // values if the product is still in an eligible category.
@@ -264,6 +266,7 @@ export function useProductForm(categories: Category[] = []) {
     let promoStartDate: string | undefined;
     let promoEndDate: string | undefined;
     let isPromoActive: boolean | undefined;
+    let promoPurchaseLimit: number | null | undefined;
 
     if (isPromoCategory) {
       promoType = form.promoType;
@@ -316,6 +319,13 @@ export function useProductForm(categories: Category[] = []) {
         promoEndDate = form.promoEndDate;
       }
       isPromoActive = form.isPromoActive;
+      // Blank = no limit; null clears a limit set before.
+      const limitRaw = form.promoPurchaseLimit.trim();
+      promoPurchaseLimit = limitRaw === '' ? null : Number(limitRaw);
+      if (promoPurchaseLimit !== null && !(Number.isInteger(promoPurchaseLimit) && promoPurchaseLimit >= 1 && promoPurchaseLimit <= 999)) {
+        setFormError('Limit per customer must be a whole number from 1 to 999, or blank for no limit');
+        return null;
+      }
     }
 
     if (prepTimeMinutes !== null) {
@@ -508,6 +518,7 @@ export function useProductForm(categories: Category[] = []) {
       promoStartDate,
       promoEndDate,
       isPromoActive,
+      promoPurchaseLimit,
       isPreOrder,
       preOrderPurchaseLimit,
       preOrderDeadline,
@@ -530,6 +541,7 @@ export function useProductForm(categories: Category[] = []) {
       promoStartDate?: string;
       promoEndDate?: string;
       isPromoActive?: boolean;
+      promoPurchaseLimit?: number | null;
       isPreOrder: boolean;
       preOrderPurchaseLimit: number | null;
       preOrderDeadline: string | null;
