@@ -101,9 +101,8 @@ export function staffStatusLabel(order: FlowOrder | null, status: string): strin
     case 'on_the_way':
       return 'Out for delivery';
     case 'completed':
-      if (kind === 'store_delivery') return 'Delivered';
-      if (kind === 'courier_delivery') return 'Handed to courier';
-      if (kind === 'pickup') return 'Picked up';
+      // Staff see one final status; customers get "Delivered", "Handed to
+      // your courier"… from customerStep.
       return 'Completed';
     case 'cancelled':
       return 'Cancelled';

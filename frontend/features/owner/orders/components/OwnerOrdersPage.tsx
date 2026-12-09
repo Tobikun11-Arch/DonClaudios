@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import {useMemo, useState} from 'react';
-import {useSearchParams, useRouter} from 'next/navigation';
+import {useSearchParams} from 'next/navigation';
 import {ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, Globe, Store} from 'lucide-react';
 import {cn} from '@/lib/utils';
 import {getFriendlyErrorMessage} from '@/lib/api/getFriendlyErrorMessage';
@@ -10,7 +10,7 @@ import {
   formatNumber,
   formatPeso
 } from '@/features/owner/dashboard/components/reports/reportPrimitives';
-import {OrderStatusPill, OrderTypePill, ALL_STATUSES} from './OrderPills';
+import {OrderStatusPill, OrderTypePill, ALL_STATUSES, ORDER_STATUSES, formatStatus} from './OrderPills';
 import {ALL_TYPES, ORDER_TYPE_FILTERS} from '../hooks/useOwnerOrders';
 
 const TYPE_LABELS: Record<(typeof ORDER_TYPE_FILTERS)[number], string> = {
@@ -217,11 +217,13 @@ function OrdersPagination({
 
 export default function OwnerOrdersPage() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const [range, setRange] = useState<ReportRange>({preset: 'today'});
   const [selected, setSelected] = useState<OrderHistoryEntry | null>(null);
-  const orderSourceTab: 'online' | 'walk-in' =
-    searchParams.get('source') === 'walk-in' ? 'walk-in' : 'online';
+  // Local state, not a router navigation: switching only rewrites the URL, so
+  // the toggle never waits on (or loses) a server round trip.
+  const [orderSourceTab, setOrderSourceTab] = useState<'online' | 'walk-in'>(
+    searchParams.get('source') === 'walk-in' ? 'walk-in' : 'online'
+  );
 
   const {
     filters,
@@ -344,10 +346,10 @@ export default function OwnerOrdersPage() {
     // so start clean: a leftover "paid" must never reach the online query.
     filters.setStatus(ALL_STATUSES);
     filters.setType(ALL_TYPES);
-    // Update URL without full page reload using Next.js router
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('source', tab);
-    router.replace(`/owner/dashboard?${params.toString()}`, {scroll: false});
+    setOrderSourceTab(tab);
+    const url = new URL(window.location.href);
+    url.searchParams.set('source', tab);
+    window.history.replaceState(window.history.state, '', url.toString());
   };
 
   return (
@@ -414,6 +416,26 @@ export default function OwnerOrdersPage() {
             )}
             <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           </div>
+
+          {!isWalkIn && (
+            <div className="relative shrink-0">
+              <select
+                id="order-status-filter-online"
+                value={filters.status}
+                onChange={e => filters.setStatus(e.target.value)}
+                aria-label="Filter by status"
+                className="appearance-none rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 py-2 pl-4 pr-9 text-sm font-semibold text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/60 focus:border-[#2d4a35] dark:focus:border-[#7ed4a0]/60 focus:outline-none focus:ring-2 focus:ring-[#2d4a35]/20"
+              >
+                <option value={ALL_STATUSES}>All statuses ({formatNumber(allCount)})</option>
+                {ORDER_STATUSES.map(status => (
+                  <option key={status} value={status}>
+                    {formatStatus(status)} ({formatNumber(statusCounts[status] ?? 0)})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            </div>
+          )}
 
           <ReportRangePicker value={range} onChange={setRange} />
         </div>
